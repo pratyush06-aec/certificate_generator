@@ -80,6 +80,18 @@ class TestDriveUploader(unittest.TestCase):
         res = upload_via_apps_script(buf, "certs.zip", "Batch_1", "https://script.google.com/macros/s/xyz/exec")
         self.assertEqual(res["folder_id"], "f_123")
         self.assertEqual(mock_post.call_args[1]["timeout"], (30, 300))
+        self.assertTrue(mock_post.call_args[1]["json"]["extract"])
+
+    @patch("requests.post")
+    def test_upload_via_apps_script_extract_disabled(self, mock_post):
+        from core.drive_uploader import upload_via_apps_script
+        mock_resp = MagicMock()
+        mock_resp.json.return_value = {"folder_id": "f_123", "folder_url": "url", "file_url": "furl"}
+        mock_post.return_value = mock_resp
+
+        buf = io.BytesIO(b"payload")
+        upload_via_apps_script(buf, "certs.zip", "Batch_1", "https://script.google.com/macros/s/xyz/exec", extract=False)
+        self.assertFalse(mock_post.call_args[1]["json"]["extract"])
 
     def test_upload_via_apps_script_oversize_guard(self):
         from core.drive_uploader import upload_via_apps_script

@@ -114,6 +114,7 @@ def automate_drive_export(
     parent_folder_id: str | None = None,
     mime_type: str = "application/zip",
     webhook_url: str | None = None,
+    extract: bool = True,
 ) -> dict[str, str]:
     """
     End-to-end automation:
@@ -123,7 +124,13 @@ def automate_drive_export(
     4. Returns direct clickable Google Drive links to display on the UI.
     """
     if webhook_url:
-        return upload_via_apps_script(file_bytes, filename, batch_folder_name, webhook_url)
+        return upload_via_apps_script(
+            file_bytes=file_bytes,
+            filename=filename,
+            folder_name=batch_folder_name,
+            webhook_url=webhook_url,
+            extract=extract,
+        )
 
     if not credentials_info:
         raise ValueError("Neither credentials_info nor webhook_url was provided.")
@@ -147,6 +154,7 @@ def upload_via_apps_script(
     webhook_url: str,
     folder_id: str | None = None,
     session: requests.Session | None = None,
+    extract: bool = True,
 ) -> dict[str, str]:
     """
     Upload directly to a personal Google Drive account via a Google Apps Script Web App.
@@ -170,6 +178,7 @@ def upload_via_apps_script(
         "filename": filename,
         "folder": folder_name,
         "content": b64_content,
+        "extract": extract,
     }
     if folder_id:
         payload["folder_id"] = folder_id
@@ -200,12 +209,14 @@ def automate_chunked_drive_export(
     progress_callback: object | None = None,
     on_folder_created: object | None = None,
     max_upload_workers: int = 3,
+    extract: bool = True,
 ) -> dict[str, str]:
     """
     Pipelined Chunked Drive Gateway:
     1. Uploads Part 1 first to create the Google Drive batch folder and generate the public link.
     2. Instantly fires on_folder_created callback so user gets the link without waiting.
     3. Streams remaining parts in parallel waves (max_upload_workers=3) using persistent HTTP sessions.
+    4. Automatically unpacks individual certificates in Google Drive when extract=True.
     """
     total_parts = len(parts)
     if total_parts == 0:
@@ -244,6 +255,7 @@ def automate_chunked_drive_export(
             webhook_url=webhook_url,
             folder_id=None,
             session=session,
+            extract=extract,
         )
         folder_id = res1.get("folder_id")
         folder_url = res1.get("folder_url", f"https://drive.google.com/drive/folders/{folder_id}")
@@ -274,6 +286,7 @@ def automate_chunked_drive_export(
                     webhook_url=webhook_url,
                     folder_id=folder_id,
                     session=session,
+                    extract=extract,
                 )
                 return res.get("file_url", "")
             else:

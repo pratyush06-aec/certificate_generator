@@ -916,6 +916,11 @@ with st.container(border=True):
                     value=default_parent,
                     help="Paste your shared Google Drive folder ID to keep certificates in a specific directory, or leave blank to create in root.",
                 )
+                auto_extract = st.checkbox(
+                    "Auto-extract individual certificates in Drive",
+                    value=True,
+                    help="Automatically unpacks certificates (.png or .pdf) inside the Google Drive folder so participants can download their own certificates directly without unzipping.",
+                )
 
         with export_col2:
             st.markdown(f"**Total Ready to Generate:** <span class='tabular-badge'>{len(names)} Certificates</span>", unsafe_allow_html=True)
@@ -968,14 +973,14 @@ with st.container(border=True):
                                 upload_status_slot.info("☁️ Uploading certificate package to Google Drive...")
 
                             def on_drive_folder_ready(f_id: str, f_url: str):
-                                part_desc = f"{total_parts_count} Parts" if total_parts_count > 1 else "1 File"
+                                mode_desc = "Auto-Extracted for Participant Download" if auto_extract else f"{total_parts_count} Parts"
                                 folder_card_slot.markdown(
                                     f"""
                                     <div style="background-color: {badge_bg}; border: 1.5px solid {badge_border}; border-radius: 10px; padding: 16px; margin: 16px 0 12px 0;">
                                         <h4 style="margin: 0 0 8px 0; color: {badge_color};">☁️ Google Drive Link Ready!</h4>
                                         <p style="margin: 0; color: {text_main}; font-size: 0.95rem;">
                                             📁 Created Folder: <b>{target_folder_name}</b> &nbsp;|&nbsp; 
-                                            📦 Destination: <b>{part_desc}</b> ({len(names)} Certificates)
+                                            📦 Mode: <b>{mode_desc}</b> ({len(names)} Certificates)
                                         </p>
                                     </div>
                                     """,
@@ -989,9 +994,9 @@ with st.container(border=True):
                                     upload_status_slot.info(f"⚡ Part 1 link established! Streaming remaining {total_p - 1} chunks in parallel...")
                                 elif completed < total_p:
                                     pct = int((completed / total_p) * 100)
-                                    upload_status_slot.info(f"☁️ Shipped {completed} of {total_p} parts ({pct}%) to Google Drive (latest: {p_name})...")
+                                    upload_status_slot.info(f"☁️ Shipped & unpacked {completed} of {total_p} parts ({pct}%) to Google Drive...")
                                 else:
-                                    upload_status_slot.success(f"✅ All {total_p} parts ({len(names)} certificates) shipped to Google Drive successfully!")
+                                    upload_status_slot.success(f"✅ All {total_p} parts ({len(names)} certificates) extracted to Google Drive successfully!")
 
                             drive_result = automate_chunked_drive_export(
                                 parts=parts,
@@ -1002,10 +1007,11 @@ with st.container(border=True):
                                 progress_callback=update_upload_status,
                                 on_folder_created=on_drive_folder_ready,
                                 max_upload_workers=3,
+                                extract=auto_extract,
                             )
 
                             total_parts_str = drive_result.get("total_parts", "1")
-                            part_label = f"{total_parts_str} Parts" if int(total_parts_str) > 1 else "1 File"
+                            mode_label = "Auto-Extracted Individual Certificates" if auto_extract else f"{total_parts_str} Parts"
 
                             folder_card_slot.markdown(
                                 f"""
@@ -1013,7 +1019,7 @@ with st.container(border=True):
                                     <h4 style="margin: 0 0 8px 0; color: {badge_color};">☁️ Uploaded to Google Drive Successfully!</h4>
                                     <p style="margin: 0; color: {text_main}; font-size: 0.95rem;">
                                         📁 Created Folder: <b>{drive_result['folder_name']}</b> &nbsp;|&nbsp; 
-                                        📦 Shipped: <b>{part_label}</b> ({len(names)} Certificates)
+                                        📦 Mode: <b>{mode_label}</b> ({len(names)} Certificates)
                                     </p>
                                 </div>
                                 """,
@@ -1023,9 +1029,11 @@ with st.container(border=True):
                             folder_link_slot.code(drive_result["folder_url"], language="text")
 
                             if int(total_parts_str) > 1:
-                                with st.expander(f"📦 View All {total_parts_str} Parts Inside Google Drive Folder", expanded=False):
+                                with st.expander(f"📦 Cloud Delivery & Extraction Details", expanded=False):
+                                    if auto_extract:
+                                        st.markdown("✨ **Individual Certificates Available:** Each participant's certificate is unpacked directly in this folder for instant viewing and downloading.")
                                     for p_idx, (_, p_name, _) in enumerate(parts, 1):
-                                        st.write(f"• **Part {p_idx}:** `{p_name}`")
+                                        st.write(f"• **Chunk {p_idx}:** `{p_name}`")
                             elif drive_result.get("file_url") and drive_result["file_url"] != drive_result["folder_url"]:
                                 with st.expander("📄 Direct File Download Link", expanded=False):
                                     st.code(drive_result["file_url"], language="text")
