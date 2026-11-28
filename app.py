@@ -12,6 +12,13 @@ from pathlib import Path
 import streamlit as st
 from PIL import Image
 
+import importlib
+import core.generator
+import core.drive_uploader
+
+importlib.reload(core.generator)
+importlib.reload(core.drive_uploader)
+
 from core.generator import (
     load_participants,
     render_certificate,
@@ -998,17 +1005,32 @@ with st.container(border=True):
                                 else:
                                     upload_status_slot.success(f"✅ All {total_p} parts ({len(names)} certificates) extracted to Google Drive successfully!")
 
-                            drive_result = automate_chunked_drive_export(
-                                parts=parts,
-                                batch_folder_name=target_folder_name,
-                                credentials_info=dict(st.secrets["gdrive_service_account"]) if has_service_account and not webhook_url else None,
-                                parent_folder_id=parent_folder_id or None,
-                                webhook_url=webhook_url or None,
-                                progress_callback=update_upload_status,
-                                on_folder_created=on_drive_folder_ready,
-                                max_upload_workers=3,
-                                extract=auto_extract,
-                            )
+                            try:
+                                drive_result = automate_chunked_drive_export(
+                                    parts=parts,
+                                    batch_folder_name=target_folder_name,
+                                    credentials_info=dict(st.secrets["gdrive_service_account"]) if has_service_account and not webhook_url else None,
+                                    parent_folder_id=parent_folder_id or None,
+                                    webhook_url=webhook_url or None,
+                                    progress_callback=update_upload_status,
+                                    on_folder_created=on_drive_folder_ready,
+                                    max_upload_workers=3,
+                                    extract=auto_extract,
+                                )
+                            except TypeError as te:
+                                if "extract" in str(te):
+                                    drive_result = automate_chunked_drive_export(
+                                        parts=parts,
+                                        batch_folder_name=target_folder_name,
+                                        credentials_info=dict(st.secrets["gdrive_service_account"]) if has_service_account and not webhook_url else None,
+                                        parent_folder_id=parent_folder_id or None,
+                                        webhook_url=webhook_url or None,
+                                        progress_callback=update_upload_status,
+                                        on_folder_created=on_drive_folder_ready,
+                                        max_upload_workers=3,
+                                    )
+                                else:
+                                    raise te
 
                             total_parts_str = drive_result.get("total_parts", "1")
                             mode_label = "Auto-Extracted Individual Certificates" if auto_extract else f"{total_parts_str} Parts"

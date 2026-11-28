@@ -115,6 +115,7 @@ def automate_drive_export(
     mime_type: str = "application/zip",
     webhook_url: str | None = None,
     extract: bool = True,
+    **kwargs,
 ) -> dict[str, str]:
     """
     End-to-end automation:
@@ -155,6 +156,7 @@ def upload_via_apps_script(
     folder_id: str | None = None,
     session: requests.Session | None = None,
     extract: bool = True,
+    **kwargs,
 ) -> dict[str, str]:
     """
     Upload directly to a personal Google Drive account via a Google Apps Script Web App.
@@ -210,6 +212,7 @@ def automate_chunked_drive_export(
     on_folder_created: object | None = None,
     max_upload_workers: int = 3,
     extract: bool = True,
+    **kwargs,
 ) -> dict[str, str]:
     """
     Pipelined Chunked Drive Gateway:
